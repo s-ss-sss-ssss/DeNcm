@@ -214,7 +214,84 @@ class MainActivity : AppCompatActivity() {
         return DocumentFile.fromTreeUri(this, uri)?.name ?: uri.lastPathSegment?.substringAfterLast(':') ?: "已选目录"
     }
 
+    private fun copySafFileToSaf(
+        sourceFile: DocumentFile,
+        targetDirUri: Uri,
+        targetFileName: String
+    ): Boolean {
+        val resolver = contentResolver
 
+        try {
+            val targetDir = DocumentFile.fromTreeUri(this, targetDirUri)
+                ?: return false
+
+            // 如果目标已存在同名文件，先删除（避免 createFile 失败）
+            targetDir.findFile(targetFileName)?.delete()
+
+            val mimeType = sourceFile.type ?: "application/octet-stream"
+            val targetFile = targetDir.createFile(mimeType, targetFileName)
+                ?: return false
+
+            resolver.openInputStream(sourceFile.uri).use { input ->
+                resolver.openOutputStream(targetFile.uri).use { output ->
+                    if (input == null || output == null) return false
+                    input.copyTo(output)
+                }
+            }
+
+            return true
+        } catch (e: Exception) {
+            Log.e("SAFCopy", "Failed to copy ${sourceFile.name} → $targetFileName", e)
+            return false
+        }
+    }
+
+    private suspend fun copyNonNcmFiles(
+        inputDir: DocumentFile,
+        outputDirUri: Uri
+    ) = withContext(Dispatchers.IO) {
+
+        val nonNcmFiles = inputDir.listFiles().filter {
+            it.isFile && it.name?.endsWith(".ncm", ignoreCase = true) != true
+        }
+
+        Log.d("BatchPost", "Found ${nonNcmFiles.size} non-ncm files to copy")
+
+        for (file in nonNcmFiles) {
+            try {
+                val fileName = file.name ?: continue
+                val success = copySafFileToSaf(
+                    sourceFile = file,
+                    targetDirUri = outputDirUri,
+                    targetFileName = fileName
+                )
+
+                if (success) {
+                    Log.i("BatchPost", "Copied extra file: $fileName")
+                } else {
+                    Log.e("BatchPost", "Failed to copy extra file: $fileName")
+                }
+            } catch (e: Exception) {
+                Log.e("BatchPost", "Error copying extra file: ${file.name}", e)
+            }
+        }
+    }
+
+    private suspend fun clearInputDirectory(inputDir: DocumentFile) =
+        withContext(Dispatchers.IO) {
+
+            val files = inputDir.listFiles()
+            Log.d("BatchPost", "Clearing input directory, ${files.size} items")
+
+            for (file in files) {
+                try {
+                    val deleted = file.delete()
+                    Log.d("BatchPost", "Delete ${file.name}: $deleted")
+                } catch (e: Exception) {
+                    Log.e("BatchPost", "Failed to delete ${file.name}", e)
+                }
+            }
+    }
     @SuppressLint("SetTextI18n")
     private suspend fun performBatchConversion(ncmDirSafUri: Uri, outputDirSafUri: Uri) {
         withContext(Dispatchers.Main) {
@@ -382,9 +459,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } // End of for loop
+        updateStatusAndDetailsOnMainThread(
+            "状态：复制附加文件并清理输入目录...",
+            ""
+        )
 
+        copyNonNcmFiles(inputDirDocFile, outputDirSafUri)
+        clearInputDirectory(inputDirDocFile)
+
+        updateStatusAndDetailsOnMainThread(
+            "状态：完成",
+            "转换完成并已清空输入目录"
+        )
         finalizeConversionUi(successCount, failCount, totalFilesToActuallyConvert, allNcmDocumentFiles.size - totalFilesToActuallyConvert)
     }
+
 
 
     @SuppressLint("SetTextI18n")
