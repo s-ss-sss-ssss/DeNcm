@@ -3,12 +3,14 @@ package com.pks.dencm
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.webkit.MimeTypeMap
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -21,9 +23,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import androidx.core.net.toUri
+import androidx.core.content.edit
 
 private const val PREFS_NAME = "user_directory_prefs"
-
+private const val KEY_COPY_NON_NCM = "copy_non_ncm"
+private const val KEY_CLEAR_INPUT_DIR = "clear_input_dir"
 class MainActivity : AppCompatActivity() {
 
     private lateinit var buttonSelectNcmDir: Button
@@ -38,12 +42,18 @@ class MainActivity : AppCompatActivity() {
     private var selectedNcmDirUri: Uri? = null
     private var selectedOutputDirUri: Uri? = null
 
+    private lateinit var checkboxCopyNonNcm: CheckBox
+    private lateinit var checkboxClearInputDir: CheckBox
+    private lateinit var prefs: SharedPreferences
+
+
     private val activityJob = SupervisorJob()
     private val activityScope = CoroutineScope(Dispatchers.Main + activityJob)
 
     private fun getLastSelectedDirectoryUri(KEY_LAST_SELECTED_DIRECTORY_URI: String, RorW: Int): Uri? {
         val sharedPref = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val uriString = sharedPref.getString(KEY_LAST_SELECTED_DIRECTORY_URI, null)
+
         return if (uriString != null) {
             try {
                 val storedUri = uriString.toUri()
@@ -105,7 +115,9 @@ class MainActivity : AppCompatActivity() {
             uri?.let {
                 selectedNcmDirUri = it
                 try {
-                    val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    val takeFlags =
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     contentResolver.takePersistableUriPermission(it, takeFlags)
                     textViewSelectedNcmDir.text = "NCM 目录: ${getDirectoryNameFromTreeUri(it)}"
                     val sharedPref = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return@let
@@ -154,6 +166,40 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+    private fun restoreCheckboxStates() {
+        val copyNonNcm = prefs.getBoolean(KEY_COPY_NON_NCM, true)
+        val clearInput = prefs.getBoolean(KEY_CLEAR_INPUT_DIR, false)
+
+        checkboxCopyNonNcm.isChecked = copyNonNcm
+        checkboxClearInputDir.isChecked = clearInput
+
+        Log.d("Prefs", "restoreCheckboxStates copyNonNcm=$copyNonNcm clearInput=$clearInput")
+    }
+
+    private fun bindCheckboxPersistence() {
+        checkboxCopyNonNcm.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit {
+                putBoolean(KEY_COPY_NON_NCM, isChecked)
+            }
+
+            Log.d("Prefs", "Saved $KEY_COPY_NON_NCM=$isChecked")
+        }
+
+        checkboxClearInputDir.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit {
+                putBoolean(KEY_CLEAR_INPUT_DIR, isChecked)
+            }
+
+            Log.d("Prefs", "Saved $KEY_CLEAR_INPUT_DIR=$isChecked")
+        }
+    }
+
+    private fun readOptionsFromPrefs(): Pair<Boolean, Boolean> {
+        val copyNonNcm = prefs.getBoolean(KEY_COPY_NON_NCM, true)
+        val clearInput = prefs.getBoolean(KEY_CLEAR_INPUT_DIR, false)
+        return copyNonNcm to clearInput
+    }
 
     @SuppressLint("SetTextI18n")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -208,6 +254,13 @@ class MainActivity : AppCompatActivity() {
                 performBatchConversion(ncmDirUriToProcess, outputDirUriToProcess)
             }
         }
+
+        prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        checkboxCopyNonNcm = findViewById(R.id.checkbox_copy_non_ncm)
+        checkboxClearInputDir = findViewById(R.id.checkbox_clear_input_dir)
+
+        restoreCheckboxStates()
+        bindCheckboxPersistence()
     }
 
     private fun getDirectoryNameFromTreeUri(uri: Uri): String {
@@ -315,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             finalizeConversionUi(success = 0, failed = 0, attempted = 0, skipped = 0)
             return
         }
+        val (copyNonNcm, clearInput) = readOptionsFromPrefs()
 
         val allNcmDocumentFiles = withContext(Dispatchers.IO) {
             inputDirDocFile.listFiles().filter {
@@ -325,6 +379,20 @@ class MainActivity : AppCompatActivity() {
 
         if (allNcmDocumentFiles.isEmpty()) {
             updateStatusAndDetailsOnMainThread("提示：在选定NCM文件夹中未找到 .ncm 文件。", "")
+                if(copyNonNcm) {
+                    copyNonNcmFiles(inputDirDocFile, outputDirSafUri)
+                    updateStatusAndDetailsOnMainThread(
+                        "状态：完成",
+                        "已拷贝所有文件"
+                    )
+                }
+                if(clearInput) {
+                    clearInputDirectory(inputDirDocFile)
+                    updateStatusAndDetailsOnMainThread(
+                        "状态：完成",
+                        "已清空输入目录"
+                    )
+                }
             finalizeConversionUi(success = 0, failed = 0, attempted = 0, skipped = 0)
             return
         }
@@ -355,6 +423,20 @@ class MainActivity : AppCompatActivity() {
             val skippedCount = allNcmDocumentFiles.size
             updateStatusAndDetailsOnMainThread("提示：所有找到的 .ncm 文件似乎都已转换。",
                 if(skippedCount > 0) "已跳过 $skippedCount 个" else "0/$skippedCount")
+            if(copyNonNcm) {
+                copyNonNcmFiles(inputDirDocFile, outputDirSafUri)
+                updateStatusAndDetailsOnMainThread(
+                    "状态：完成",
+                    "已拷贝所有文件"
+                )
+            }
+            if(clearInput) {
+                clearInputDirectory(inputDirDocFile)
+                updateStatusAndDetailsOnMainThread(
+                    "状态：完成",
+                    "已清空输入目录"
+                )
+            }
             finalizeConversionUi(0,0, 0, skippedCount)
             return
         }
@@ -459,18 +541,32 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } // End of for loop
-        updateStatusAndDetailsOnMainThread(
-            "状态：复制附加文件并清理输入目录...",
-            ""
-        )
+//        updateStatusAndDetailsOnMainThread(
+//            "状态：复制附加文件并清理输入目录...",
+//            ""
+//        )
+        if(copyNonNcm) {
+            copyNonNcmFiles(inputDirDocFile, outputDirSafUri)
+            updateStatusAndDetailsOnMainThread(
+                "状态：完成",
+                "转换完成并已拷贝所有文件"
+            )
+        }
+        if(clearInput) {
+            if(failCount == 0) {
+                clearInputDirectory(inputDirDocFile)
+                updateStatusAndDetailsOnMainThread(
+                    "状态：完成",
+                    "转换完成并已已清空输入目录"
+                )
+            }
+            else
+                updateStatusAndDetailsOnMainThread(
+                    "状态：发生错误",
+                    "未清空输入目录"
+                )
+        }
 
-        copyNonNcmFiles(inputDirDocFile, outputDirSafUri)
-        clearInputDirectory(inputDirDocFile)
-
-        updateStatusAndDetailsOnMainThread(
-            "状态：完成",
-            "转换完成并已清空输入目录"
-        )
         finalizeConversionUi(successCount, failCount, totalFilesToActuallyConvert, allNcmDocumentFiles.size - totalFilesToActuallyConvert)
     }
 

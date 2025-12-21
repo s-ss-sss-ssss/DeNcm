@@ -32,11 +32,11 @@
         android:id="@+id/button_select_output_dir"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="8dp"
         android:text="选择输出目录"
-        app:layout_constraintTop_toBottomOf="@id/textview_selected_ncm_dir"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/textview_selected_ncm_dir" />
 
     <TextView
         android:id="@+id/textview_selected_output_dir"
@@ -54,23 +54,49 @@
         style="@style/MyConfirmButton"
         android:layout_width="0dp"
         android:layout_height="72dp"
-        android:layout_marginTop="32dp"
+        android:layout_marginTop="16dp"
         android:text="开始转换"
         android:textSize="24sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/textview_selected_output_dir" />
 
+    <LinearLayout
+        android:id="@+id/layout_options"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="vertical"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/button_start_conversion">
+
+        <CheckBox
+            android:id="@+id/checkbox_copy_non_ncm"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:checked="true"
+            android:text="拷贝非 NCM 文件" />
+
+        <CheckBox
+            android:id="@+id/checkbox_clear_input_dir"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:checked="false"
+            android:text="转换完成后清理输入目录" />
+
+    </LinearLayout>
+
     <TextView
         android:id="@+id/textview_status"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="状态：空闲"
+        android:layout_marginTop="81dp"
         android:gravity="center"
-        app:layout_constraintTop_toBottomOf="@id/button_start_conversion"
+        android:text="状态：空闲"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
+        app:layout_constraintTop_toBottomOf="@id/button_start_conversion" />
 
     <ProgressBar
         android:id="@+id/progress_bar"
