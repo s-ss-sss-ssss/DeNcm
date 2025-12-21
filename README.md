@@ -1,13 +1,50 @@
-# 🎉DeNcm：一键解锁网易云音乐 .ncm 格式！🔓
-首先致敬 [taurusxin](https://github.com/taurusxin) 大佬！👏  
-[原ncmdump项目](https://github.com/taurusxin/ncmdump)  
-我将大佬开源的 libncmdump C++ 库 完美移植到 Android，打造了这款轻快高效的格式转换工具！
+# 🎉 DeNcm（Enhanced Branch）
+
+**一键解锁网易云音乐 `.ncm`，并提供更灵活的文件管理能力！🔓**
+
+> 本分支基于原始 **DeNcm** 项目开发
+> 向 **taurusxin** 大佬 及其开源的 **ncmdump / libncmdump** 项目，以及[Pacoshao](https://github.com/Pacoshao/DeNcm)大佬在 Android 移植方面的工作致敬！👏
+
+在保留原版极速转换体验的基础上，本分支 **增强了文件处理能力并优化了 UI 观感**，更适合实际日常使用。
+
+------
+
 ## 📱 应用亮点
-⚡ 极速转换： 使用 原生 C++ 代码 处理 ncm 文件，效率超高！  
-🧠 记忆路径： 自动记住上次的 输入路径 & 输出路径，下次使用超省心！  
-🚀 速度飞起： 两个字：超快！💨  
-🗃️ 智能文件去重：自动跳过已转换文件！避免重复处理，批量转换歌单省时省电！  
-## 📷应用截图
-![应用截图1](https://github.com/Pacoshao/ncmdump/blob/main/556f35085d315bb5be622a5ccb3db0e.jpg?raw=true "应用截图1")
-![应用截图2](https://github.com/Pacoshao/ncmdump/blob/main/432086a0ccbb674d5eff19ad3d8b1ab.jpg?raw=true "应用截图2")
-![应用截图3](https://github.com/Pacoshao/ncmdump/blob/main/432086a0ccbb674d5eff19ad3d8b1ab.jpg?raw=true "应用截图3")
+
+⚡ 极速转换： 使用 原生 C++ 代码 处理 ncm 文件，效率超高！
+🧠 记忆路径： 自动记住上次的 输入路径 & 输出路径，下次使用超省心！
+🚀 速度飞起： 两个字：超快！💨
+🗃️ 智能文件去重：自动跳过已转换文件！避免重复处理，批量转换歌单省时省电！
+
+------
+
+## ✨ 本分支新增功能
+
+### 📁 可选复制其他文件
+
+- 在转换 `.ncm` 的同时
+- **可选择将目录中的其他文件一并拷贝到输出目录**
+- 适合完整迁移音乐文件夹的使用场景
+
+### 🧹 可选清理原文件夹
+
+- 转换完成后
+- **可选择自动清理原目录中的 `.ncm` 文件**
+- 减少手动整理步骤，流程更顺畅
+- 在转换出现异常时不会清理源文件
+
+> ⚠️ 所有清理操作均为 **用户可选**，默认安全、不强制执行
+
+------
+
+## 🎨 UI 优化
+
+- 对原有界面 **配色方案进行了优化**
+- 整体观感更统一、更柔和
+- 在保持简洁的同时，提升可读性与使用体验
+
+------
+
+## 📷 应用截图
+![应用截图1](./capture-day.png?raw=true "应用截图1")
+![应用截图2](./capture-night.png?raw=true "应用截图2")
